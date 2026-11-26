@@ -21,7 +21,13 @@
     label.field { display: grid; gap: 4px; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     input[type=text], input[type=date] { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; width: 100%; min-width: 0; background: #fff; color: var(--ink); }
-    #word { text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; font-size: 1.2rem; }
+    .partner-opts { display: grid; gap: 12px; transition: opacity 0.15s; }
+    .partner-opts.off { opacity: 0.45; }
+    .problems { grid-column: 1 / -1; margin-top: 4px; font-size: 0.85rem; color: #9b1c1c; }
+    .problems p { margin: 2px 0; }
+    .problems.warn { color: var(--warn); }
+    .tag.ok { background: #d9f2e3; color: #1d6b3a; }
+    #start, #target { text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; font-size: 1.2rem; }
     fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
     legend { font-size: 0.85rem; font-weight: 600; color: var(--muted); padding: 0; margin-bottom: 4px; }
     .seg { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -72,36 +78,37 @@
   <p class="sub">Find fair puzzles and copy the lines into <code>puzzles.txt</code>.</p>
 
   <div class="tabs" role="tablist">
-    <button type="button" role="tab" aria-selected="true" data-tab="one">One word</button>
+    <button type="button" role="tab" aria-selected="true" data-tab="one">Words</button>
     <button type="button" role="tab" aria-selected="false" data-tab="batch">Batch</button>
   </div>
 
   <!-- ===== One word ===== -->
   <section id="tab-one">
     <form id="form" autocomplete="off">
-      <label class="field">Your word (any word, names welcome)
-        <input type="text" id="word" maxlength="7" required pattern="[A-Za-z]{3,7}" placeholder="e.g. FART or DAVE">
+      <label class="field">Start word (any word, names welcome)
+        <input type="text" id="start" maxlength="7" placeholder="e.g. FART or DAVE">
       </label>
-      <fieldset>
-        <legend>Other word</legend>
-        <div class="seg">
-          <label><input type="radio" name="pool" value="silly" checked> Silly</label>
-          <label><input type="radio" name="pool" value="plain"> Everyday</label>
-          <label><input type="radio" name="pool" value="both"> Either</label>
-        </div>
-      </fieldset>
-      <label class="check"><input type="checkbox" id="stretchy"> Stretchy <small>(other word a different length; add/drop letters)</small></label>
-      <fieldset>
-        <legend>Your word is the</legend>
-        <div class="seg">
-          <label><input type="radio" name="side" value="start" checked> Start</label>
-          <label><input type="radio" name="side" value="target"> Target</label>
-        </div>
-      </fieldset>
+      <label class="field">Target word
+        <input type="text" id="target" maxlength="7" placeholder="leave blank to find partners">
+      </label>
+      <p class="note">Fill one to find fair partners for it, or both to check that pair.</p>
+      <div class="partner-opts" id="partner-opts">
+        <fieldset>
+          <legend>Other word</legend>
+          <div class="seg">
+            <label><input type="radio" name="pool" value="silly" checked> Silly</label>
+            <label><input type="radio" name="pool" value="plain"> Everyday</label>
+            <label><input type="radio" name="pool" value="both"> Either</label>
+          </div>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="stretchy"> Stretchy <small>(other word a different length; add/drop letters)</small></label>
+        <p class="note" id="opts-note" hidden>Ignored when both words are filled: stretchy is set by the lengths.</p>
+      </div>
       <label class="field">Date
         <input type="date" id="date">
       </label>
       <p class="note" id="date-note"></p>
+      <label class="check"><input type="checkbox" id="hide-routes"> Hide in-between words</label>
       <button class="go" id="go" type="submit">Find partners</button>
     </form>
 
@@ -124,7 +131,6 @@
         <label><input type="checkbox" value="8"> 8</label>
         <button type="button" class="linkish" id="clear-par">Clear</button>
       </div>
-      <div class="ctl"><label><input type="checkbox" id="hide-routes"> Hide in-between words</label></div>
     </div>
     <ul id="results"></ul>
   </section>
@@ -185,7 +191,7 @@
   <footer>
     Uses the same rules as <code>tools/puzzles.py</code>: par 5–8 through everyday words, 2+ shortest routes,
     no shared letter positions (except stretchy), and no pair repeated or word used more than twice within
-    30 days. Still run <code>python3 tools/puzzles.py check</code> after editing <code>puzzles.txt</code>.
+    30 days. Fill both words to check a pair against those rules. Still run <code>python3 tools/puzzles.py check</code> after editing <code>puzzles.txt</code>.
   </footer>
 </main>
 <div id="toast"></div>
@@ -388,11 +394,82 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
 }));
 
 // ================= One word =================
-let current = null; // { word, results, empty }
+let current = null; // { word, side, results, empty }
+let checkedPair = null; // { start, target } while a pair check is shown
 
+const lineDate = () => $('date').value || '????-??-??';
 function lineFor(other) {
-  const word = current.word, date = $('date').value || '????-??-??';
-  return radio('side') === 'start' ? `${date}|${word}|${other}` : `${date}|${other}|${word}`;
+  const word = current.word, date = lineDate();
+  return current.side === 'start' ? `${date}|${word}|${other}` : `${date}|${other}|${word}`;
+}
+
+const inputWord = id => $(id).value.trim().toUpperCase();
+function syncInputs() {
+  const both = !!(inputWord('start') && inputWord('target'));
+  $('partner-opts').classList.toggle('off', both);
+  $('partner-opts').querySelectorAll('input').forEach(i => { i.disabled = both; });
+  $('opts-note').hidden = !both;
+  $('go').textContent = both ? 'Check pair' : 'Find partners';
+}
+
+// Repeats only count within REPEAT_DAYS of the chosen date (not the day being replaced)
+async function nearbyRepeats() {
+  const rows = await puzzles();
+  const date = $('date').value || addDays(todayUK(), 1);
+  return { date, rep: repeatsFrom(rows.filter(r => r.date !== date && Math.abs(daysBetween(r.date, date)) < REPEAT_DAYS)) };
+}
+
+// Check one START→TARGET pair against the rules (analyse() + fairness_problems() + check() in tools/puzzles.py)
+async function checkPair(start, target) {
+  const problems = [], notes = [];
+  for (const w of [start, target]) {
+    if (!/^[A-Z]{3,7}$/.test(w)) { $('status').textContent = `${w || 'Each word'} must be 3–7 letters.`; return; }
+  }
+  const stretchy = start.length !== target.length;
+  const [dictS, dictT, silly, blocked, pool, { date, rep }] = await Promise.all([
+    dictionary(start.length), dictionary(target.length), sillyWords(), blocklist(),
+    stretchy ? allCommon() : common(start.length), nearbyRepeats(),
+  ]);
+  if (start === target) problems.push('start and target are the same word');
+  if (!stretchy) {
+    const shared = [...start].map((c, i) => (c === target[i] ? i + 1 : 0)).filter(Boolean);
+    if (shared.length) problems.push(`shares a letter in position ${shared.join(', ')}`);
+  }
+  const bfs = explore(start, new Set([...pool, start, target]), stretchy);
+  const result = bfs.dist.has(target) && start !== target
+    ? { par: bfs.dist.get(target), routes: bfs.ways.get(target), route: routeTo(target, bfs.parent) } : null;
+  if (!result) problems.push('no route through everyday words');
+  else {
+    if (result.par < MIN_PAR || result.par > MAX_PAR) problems.push(`par ${result.par} outside ${MIN_PAR}–${MAX_PAR}`);
+    if (result.routes < MIN_ROUTES) problems.push(`only ${result.routes} shortest route (need ${MIN_ROUTES}+)`);
+  }
+  for (const w of new Set([start, target])) {
+    if (blocked.has(w)) problems.push(`${w} is blocklisted`);
+    if (rep.used(w) >= MAX_WORD_USES) problems.push(`${w} already used ${rep.used(w)} times within ${REPEAT_DAYS} days of ${date} (max ${MAX_WORD_USES})`);
+  }
+  if (rep.pairs.has(pairKey(start, target))) problems.push(`pair already used within ${REPEAT_DAYS} days of ${date}`);
+
+  if (!dictS.has(start)) notes.push(`${start} isn't in the dictionary (fine for a name, but check the spelling)`);
+  if (!dictT.has(target)) notes.push(`${target} isn't in the dictionary (fine for a name, but check the spelling)`);
+  if (!silly.has(start) && !silly.has(target)) notes.push('neither word is in silly_words.txt');
+  if (start.length === 3 || target.length === 3) notes.push('no new 3-letter puzzles');
+  if (!stretchy && start.length === 7) notes.push('7-letter puzzles rarely pass (no shared positions needs par 7+)');
+
+  const fair = !problems.length;
+  checkedPair = { start, target };
+  const tagSilly = w => (silly.has(w) ? '<span class="tag">silly</span>' : '');
+  $('status').textContent = fair ? `${start} → ${target} passes the fairness rules. Tap Copy to grab the line.`
+    : `${start} → ${target} breaks ${problems.length} rule${problems.length === 1 ? '' : 's'}.`;
+  $('results').classList.toggle('hide-routes', $('hide-routes').checked);
+  $('results').innerHTML = `
+    <li>
+      <div><span class="w">${start}</span>${tagSilly(start)} → <span class="w">${target}</span>${tagSilly(target)}${stretchy ? `<span class="tag stretchy">Stretchy ${start.length}➔${target.length}</span>` : ''}${fair ? '<span class="tag ok">✅ Fair</span>' : '<span class="tag fail">❌ Not fair</span>'}</div>
+      <button type="button" class="copy" data-pair="${start}|${target}">${fair ? 'Copy' : 'Copy anyway'}</button>
+      <div class="meta">${result ? `par ${result.par} · ${result.routes} shortest route${result.routes === 1 ? '' : 's'}` : 'no route'}</div>
+      ${result ? `<div class="route">${result.route.join(' › ')}</div>` : ''}
+      ${problems.length ? `<div class="problems">${problems.map(p => `<p>✗ ${p}</p>`).join('')}</div>` : ''}
+      ${notes.length ? `<div class="problems warn">${notes.map(p => `<p>⚠️ ${p}</p>`).join('')}</div>` : ''}
+    </li>`;
 }
 
 async function updateDateNote() {
@@ -406,26 +483,35 @@ async function updateDateNote() {
 
 async function run(e) {
   e.preventDefault();
-  const word = $('word').value.trim().toUpperCase();
-  const pool = radio('pool');
-  const stretchy = $('stretchy').checked;
-  const n = word.length;
-  const warnings = [], warn = m => warnings.push(m);
+  const startWord = inputWord('start'), targetWord = inputWord('target');
   $('results').innerHTML = '';
   $('warnings').innerHTML = '';
   $('controls').hidden = true;
   current = null;
+  checkedPair = null;
+  if (!startWord && !targetWord) { $('status').textContent = 'Enter a start word, a target word, or both.'; return; }
+  if (startWord && targetWord) {
+    $('go').disabled = true;
+    $('status').textContent = 'Checking…';
+    await yieldToUI();
+    try { await checkPair(startWord, targetWord); }
+    catch (err) { $('status').textContent = err.message; }
+    finally { $('go').disabled = false; }
+    return;
+  }
+  const word = startWord || targetWord;
+  const side = startWord ? 'start' : 'target';
+  const pool = radio('pool');
+  const stretchy = $('stretchy').checked;
+  const n = word.length;
+  const warnings = [], warn = m => warnings.push(m);
   const min = stretchy ? 3 : 4;
   if (!new RegExp(`^[A-Z]{${min},7}$`).test(word)) { $('status').textContent = `Enter a ${min}–7 letter word.`; return; }
   $('go').disabled = true;
   $('status').textContent = stretchy ? 'Working… (stretchy takes a moment)' : 'Working…';
   await yieldToUI();
   try {
-    const [dict, silly, blocked, rows] = await Promise.all([dictionary(n), sillyWords(), blocklist(), puzzles()]);
-    // repeats only count within REPEAT_DAYS of the chosen date (not the day being replaced)
-    const date = $('date').value || addDays(todayUK(), 1);
-    const nearby = rows.filter(r => r.date !== date && Math.abs(daysBetween(r.date, date)) < REPEAT_DAYS);
-    const rep = repeatsFrom(nearby);
+    const [dict, silly, blocked, { date, rep }] = await Promise.all([dictionary(n), sillyWords(), blocklist(), nearbyRepeats()]);
 
     const isName = !dict.has(word); // fine: the game always accepts the day's own start and target
     if (isName) warn(`${word} isn't in the dictionary. That's fine for a name, but check the spelling.`);
@@ -436,7 +522,7 @@ async function run(e) {
 
     const all = await fairPartners(word, pool, stretchy);
     const results = all.filter(r => rep.used(r.word) < MAX_WORD_USES && !rep.pairs.has(pairKey(word, r.word)));
-    current = { word, results, stretchy };
+    current = { word, side, results, stretchy };
     current.empty = !all.reachable
       ? `No everyday word is one move away from ${word}, so a ladder can't start from it.`
       : `No fair partners for ${word}. Try "Either"${stretchy ? '' : ', "Stretchy"'}, or another word.`;
@@ -486,19 +572,27 @@ $('clear-par').addEventListener('click', () => {
   render();
 });
 $('hide-routes').addEventListener('change', () => {
-  try { localStorage.setItem('gen-puz-hide-routes', $('hide-routes').checked ? 'on' : 'off'); } catch (e) { /* not remembered */ }
-  render();
+  const hide = $('hide-routes').checked;
+  try { localStorage.setItem('gen-puz-hide-routes', hide ? 'on' : 'off'); } catch (e) { /* not remembered */ }
+  $('results').classList.toggle('hide-routes', hide);   // applies to the pair check too
+  $('b-list').classList.toggle('hide-routes', hide);
 });
 try { $('hide-routes').checked = localStorage.getItem('gen-puz-hide-routes') === 'on'; } catch (e) { /* default: shown */ }
 
 $('results').addEventListener('click', e => {
   const btn = e.target.closest('.copy');
-  if (!btn || !current) return;
-  const line = lineFor(btn.dataset.w);
+  if (!btn || !(btn.dataset.pair || current)) return;
+  const line = btn.dataset.pair ? `${lineDate()}|${btn.dataset.pair}` : lineFor(btn.dataset.w);
   copyText(line, `Copied ${line}`);
 });
 $('form').addEventListener('submit', run);
-$('date').addEventListener('change', updateDateNote);
+$('start').addEventListener('input', syncInputs);
+$('target').addEventListener('input', syncInputs);
+$('date').addEventListener('change', () => {
+  updateDateNote();
+  // repeats depend on the date, so recheck a shown pair for the new day
+  if (checkedPair) checkPair(checkedPair.start, checkedPair.target).catch(err => { $('status').textContent = err.message; });
+});
 
 // ================= Batch =================
 let compareTouched = false;

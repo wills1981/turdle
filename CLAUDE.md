@@ -12,8 +12,10 @@ Run it locally with `docker compose up`, then open http://localhost:8080 (source
   these for Par and Give Up, falling back to the full list only if needed.
 - `tools/build_dictionaries.py`: regenerates both dictionary tiers from SCOWL. `tools/blocklist.txt` lists slurs removed from both.
 - `tools/puzzles.py`: checks and generates `puzzles.txt`. **It holds the fairness rules; keep this file in sync with it.**
-- `gen-puz/`: hidden puzzle helper (not linked; `noindex`). **One word**: list fair partners for a word (other word
-  silly, everyday or either; tick Stretchy for different-length partners) and copy a `DATE|START|END` line.
+- `gen-puz/`: hidden puzzle helper (not linked; `noindex`). **Words**: enter a start word, a target word, or both.
+  One word lists its fair partners (other word silly, everyday or either; tick Stretchy for different-length
+  partners); both checks that exact pair against the fairness rules (par, routes, shared positions, repeats near
+  the date). Either way, copy a `DATE|START|END` line.
   **Batch**: generate a date range, avoiding repeats of puzzles from a chosen date on (default 30 days back),
   optionally with stretchy Sundays/random days; Christmas days are kept. Its JS mirrors the rules in
   `tools/puzzles.py` (and `neighbours()` in `js/app.js`): keep them in sync.

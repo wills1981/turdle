@@ -13,6 +13,7 @@ The fairness rules below are the single source of truth; see CLAUDE.md.
 import argparse
 import datetime as dt
 import random
+import re
 import sys
 from collections import Counter, deque
 from pathlib import Path
@@ -165,9 +166,12 @@ def check(path=PUZZLES, verbose=True):
             continue
         date_s, start, target = fields
         try:
+            # exactly YYYY-MM-DD: the game matches dates as text, so 20261206 or 2026-W49-7 would never show
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_s):
+                raise ValueError
             date = dt.date.fromisoformat(date_s)
         except ValueError:
-            errors.append(f"{where}: bad date {date_s!r}")
+            errors.append(f"{where}: bad date {date_s!r} (use YYYY-MM-DD)")
             continue
         if prev and date != prev + dt.timedelta(days=1):
             errors.append(f"{where}: {date} does not follow {prev} (dates must be consecutive)")

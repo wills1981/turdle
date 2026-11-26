@@ -2,7 +2,7 @@ services:
   turdle:
     build: .
     ports:
-      - "8080:80"
+      - "8082:80"
     # Mount the project folder read-only so edits show up on refresh without a rebuild.
     # (Mounting the folder rather than single files keeps working when editors replace files on save.)
     volumes:
