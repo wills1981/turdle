@@ -1,4 +1,4 @@
-// Renders the app icons, favicon and header logo (from the cut-out images/turdle-man-beard.png),
+// Renders the app icons, favicon, header logo (with the name on it) (from the cut-out images/turdle-man-beard.png),
 // the weekday link-preview images (icons/og-<day>.png, plus icons/og-image.png = Monday)
 // and writes the weekday share pages (s/<day>.html) that point crawlers at them.
 // The game's share link goes to the puzzle's weekday page, which redirects straight to the game.
@@ -34,8 +34,21 @@ function iconHtml(size, fill, radius = 0) {
 
 const ICONS = [ // [file, size, fill]
   ['icons/icon-512-v2.png', 512, 0.86], ['icons/icon-192-v2.png', 192, 0.88], ['icons/apple-touch-icon-v2.png', 180, 0.86],
-  ['icons/icon-maskable-512-v2.png', 512, 0.66], ['icons/favicon-48.png', 48, 0.96], ['images/turdle-logo.png', 240, 0.86],
+  ['icons/icon-maskable-512-v2.png', 512, 0.66], ['icons/favicon-48.png', 48, 0.96],
 ];
+
+// The header logo: the character with "Turdle!" across the bottom, so the header row is free for the buttons.
+// Drawn at 240px, shown at 80px (index.html).
+const LOGO = 'images/turdle-logo-v2.png';
+function logoHtml(size = 240) {
+  return `<html><head>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=swap" rel="stylesheet">
+    </head><body style="margin:0;width:${size}px;height:${size}px;overflow:hidden">
+    <div style="position:relative;width:${size}px;height:${size}px;background:${ORANGE_BG};display:flex;justify-content:center">
+      <img src="${FACE}" style="width:${Math.round(size * 0.74)}px;height:auto;margin-top:${Math.round(size * 0.02)}px;align-self:flex-start">
+      <div style="position:absolute;left:0;right:0;bottom:${Math.round(size * 0.035)}px;text-align:center;font-family:Fredoka,sans-serif;font-weight:700;font-size:${Math.round(size * 0.23)}px;line-height:1;letter-spacing:1px;color:#fdf6ec;-webkit-text-stroke:${Math.round(size * 0.035)}px #3b2a1e;paint-order:stroke fill;text-shadow:0 ${Math.round(size * 0.025)}px 0 #9c3f14">Turdle!</div>
+    </div></body></html>`;
+}
 
 function imageHtml(word) {
   const svg = `<div style="width:300px;height:300px;background:${ORANGE_BG};display:flex;align-items:center;justify-content:center"><img src="${FACE}" style="width:262px;margin-top:8px"></div>`;
@@ -97,6 +110,13 @@ function sharePage(day, word) {
     await p.close();
     console.log(file);
   }
+  const lp = await browser.newPage({ viewport: { width: 240, height: 240 } });
+  await lp.setContent(logoHtml());
+  await lp.waitForLoadState('networkidle');
+  await lp.evaluate(() => document.fonts.ready);
+  await lp.screenshot({ path: path.join(ROOT, LOGO) });
+  await lp.close();
+  console.log(LOGO);
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   for (const [day, , word] of DAYS) {
     await page.setContent(imageHtml(word));

@@ -50,13 +50,11 @@
   <header class="w-full shrink-0 safe-top">
     <!-- Grid: logo spans both rows; subtitle runs under title + buttons so it never squashes on phones -->
     <div class="max-w-xl mx-auto px-4 pt-4 grid items-center gap-x-3 gap-y-1" style="grid-template-columns: auto 1fr auto;">
-      <img class="row-span-2 w-20 h-20 rounded-2xl shadow-md" style="box-shadow: 0 4px 0 #9c3f14;" src="images/turdle-logo.png" alt="">
-      <div class="flex items-center gap-2 min-w-0">
-        <h1 class="font-display text-2xl sm:text-3xl font-bold leading-none whitespace-nowrap" style="color: var(--ink)">Turdle!</h1>
-        <!-- <span class="pill font-display text-[11px] font-semibold px-2 py-0.5 hidden sm:inline">v2.0</span> -->
-      </div>
+      <!-- The logo carries the name (tools/make_og_images.js logoHtml), so the first row is all buttons -->
+      <img class="row-span-2 w-20 h-20 rounded-2xl shadow-md" style="box-shadow: 0 4px 0 #9c3f14;" src="images/turdle-logo-v2.png" alt="Turdle!">
+      <h1 class="sr-only">Turdle!</h1>
 
-      <div class="flex items-center gap-1.5 sm:gap-2 justify-self-end">
+      <div class="col-span-2 flex items-center gap-1.5 sm:gap-2 justify-self-end">
         <button id="btn-mode-toggle" class="btn-3d btn-green px-2.5 sm:px-3 h-9 sm:h-10 text-sm flex items-center gap-1.5" title="Daily puzzle">
           <span aria-hidden="true">📅</span><span id="mode-label" class="hidden sm:inline">Daily</span>
         </button>
