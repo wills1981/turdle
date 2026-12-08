@@ -101,6 +101,7 @@ Run it locally with `docker compose up`, then open http://localhost:8080 (source
 Enforced by `tools/puzzles.py check`; the constants live at the top of that file.
 - **Par** (shortest route through common words): 5–8 from 2026-11-18 (`HARDER_FROM`), weighted toward 6
   (`PAR_WEIGHTS`). Earlier 4–6 letter puzzles were par 4–6, which felt too easy; 3-letter ones were 5–6.
+  `PAR_EXCEPTIONS` lets a hand-picked day go higher (only 2026-12-20 DUTCH→OVEN, par 9); keep it rare.
 - **No shared letter positions**: start and target never have the same letter in the same position
   (e.g. SPUD→SOCK is out). A green letter at the start is a bad experience. Puzzles before 2026-11-13 predate
   this rule and the 3-letter par minimum (`NEW_RULES_FROM` in `tools/puzzles.py`).

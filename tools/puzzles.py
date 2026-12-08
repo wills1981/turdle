@@ -35,6 +35,8 @@ DUE_DAYS = {}            # length -> pick it first once this many days have pass
 KEEP_DAYS = {"12-25", "12-26", "01-01"}  # hand-picked themed days (MM-DD) that replace never touches
 MIN_PAR = {3: 5, 4: 5, 5: 5, 6: 5, 7: 5}   # from HARDER_FROM (before that: 4, and 5 for 3s)
 MAX_PAR = {3: 6, 4: 8, 5: 8, 6: 8, 7: 8}
+# hand-picked puzzles allowed a higher par than MAX_PAR (date -> max par): owner's call, keep this rare
+PAR_EXCEPTIONS = {dt.date(2026, 12, 20): 9}  # DUTCH -> OVEN
 MIN_ROUTES = 2           # distinct shortest routes, so one wrong turn isn't fatal
 MAX_WORD_USES = 2        # times a word may appear as start/target within REPEAT_DAYS
 REPEAT_DAYS = 30         # repeats further apart than this are fine: players will have forgotten
@@ -137,8 +139,9 @@ def fairness_problems(start, target, result, date=None):
         return problems + ["no route through common words"]
     par, routes, _ = result
     min_par = (MIN_PAR[n] if date is None or date >= HARDER_FROM else 5 if n == 3 else 4) if new_rules else 4
-    if not min_par <= par <= MAX_PAR[n]:
-        problems.append(f"par {par} outside {min_par}-{MAX_PAR[n]}")
+    max_par = PAR_EXCEPTIONS.get(date, MAX_PAR[n])
+    if not min_par <= par <= max_par:
+        problems.append(f"par {par} outside {min_par}-{max_par}")
     if routes < MIN_ROUTES:
         problems.append(f"only {routes} shortest route (need {MIN_ROUTES}+)")
     return problems
